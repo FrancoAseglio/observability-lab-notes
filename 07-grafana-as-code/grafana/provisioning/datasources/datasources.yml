@@ -1,0 +1,23 @@
+# Data sources Grafana creates at start, from this file.
+# Change the file and restart Grafana: there is nothing to click.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus                 # dashboards refer to data sources by uid
+    type: prometheus
+    access: proxy                   # Grafana's server calls Prometheus, not your browser
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s             # = scrape_interval: makes $__rate_interval right
+
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: http://alertmanager:9093
+    editable: false
+    jsonData:
+      implementation: prometheus

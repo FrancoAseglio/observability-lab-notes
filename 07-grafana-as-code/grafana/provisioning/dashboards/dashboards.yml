@@ -1,0 +1,13 @@
+# Where Grafana finds dashboard files, and what it may do with them.
+apiVersion: 1
+
+providers:
+  - name: lab-dashboards
+    folder: Observability Lab        # the folder they appear in
+    type: file
+    disableDeletion: true            # cannot be deleted from the UI
+    allowUiUpdates: false            # cannot be saved from the UI: the file is the truth
+    updateIntervalSeconds: 10        # re-read the folder every 10 s
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

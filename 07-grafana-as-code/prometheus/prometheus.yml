@@ -1,0 +1,40 @@
+# Lab 7: the same as Lab 6.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s    # every rule is evaluated this often
+
+# Every file matching these globs is loaded, and reloaded on POST /-/reload.
+rule_files:
+  - rules/*.yml
+
+# Prometheus decides WHEN an alert fires; Alertmanager decides WHO hears
+# about it, and how often.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__, interface]
+        regex: "container_network_.+;(erspan|gre|gretap|ip6_vti|ip6gre|ip6tnl|ip_vti|sit|tunl)0"
+        action: drop
+
+  - job_name: app
+    static_configs:
+      - targets: ["app:3000"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
