@@ -1,0 +1,14 @@
+---
+# Change the version, run the playbook again: the new binary is installed
+# next to the old one, the link moves, the service restarts.
+node_exporter_version: "1.13.1"
+node_exporter_port: 9100
+
+# Extra collectors. "systemd" reports the state of the units listed here:
+# one more reason to run node-exporter on the server itself.
+node_exporter_args:
+  - "--collector.systemd"
+  - "--collector.systemd.unit-include=(ssh|nginx|node_exporter)[.]service"   # [.] not \. : systemd warns about backslashes
+
+# Where the controller keeps the downloaded archives (once, not per server).
+node_exporter_cache_dir: "{{ playbook_dir }}/.cache"

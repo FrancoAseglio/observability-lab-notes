@@ -1,0 +1,56 @@
+# Lab 12: Lab 10's targets, plus the Ansible lab servers. Their list is a
+# file that the Ansible playbook writes: no reload needed when it changes.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s    # every rule is evaluated this often
+
+# Every file matching these globs is loaded, and reloaded on POST /-/reload.
+rule_files:
+  - rules/*.yml
+
+# Prometheus decides WHEN an alert fires; Alertmanager decides WHO hears
+# about it, and how often.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__, interface]
+        regex: "container_network_.+;(erspan|gre|gretap|ip6_vti|ip6gre|ip6tnl|ip_vti|sit|tunl)0"
+        action: drop
+
+  - job_name: app
+    static_configs:
+      - targets: ["app:3000"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888"]
+
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]
+
+  # The Ansible lab servers. Prometheus watches the files matching the glob
+  # and picks up any change; ../ansible/site.yml writes lab-servers.yml.
+  - job_name: lab-servers
+    file_sd_configs:
+      - files: ["targets/*.yml"]
+        refresh_interval: 30s     # also re-read every 30 s, in case a file event is missed

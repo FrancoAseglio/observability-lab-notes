@@ -1,0 +1,23 @@
+---
+# Install node-exporter on every lab server, then tell Prometheus about them.
+#   ansible-playbook site.yml
+
+- name: Node exporter on every server
+  hosts: all
+  become: true
+  roles:
+    - node_exporter
+
+- name: Prometheus targets file
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    # One entry per inventory group, with the group as a "role" label.
+    # Prometheus watches ../prometheus/targets/ (file_sd_configs) and picks
+    # up the change by itself: no reload, no restart.
+    - name: Write the lab-servers targets file
+      ansible.builtin.template:
+        src: lab-servers.yml.j2
+        dest: "{{ playbook_dir }}/../prometheus/targets/lab-servers.yml"
+        mode: "0644"

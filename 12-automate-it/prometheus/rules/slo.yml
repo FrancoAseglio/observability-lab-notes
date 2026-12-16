@@ -1,0 +1,88 @@
+# Lab 10: an availability SLO for the items API.
+#
+#   SLI     share of GET/POST /items requests that do NOT answer 5xx
+#   SLO     99% over 30 days
+#   budget  1% of requests may fail: 0.01
+#
+# Burn rate = error ratio / budget. Burn rate 1 spends the whole budget in
+# exactly 30 days; burn rate 14.4 spends 2% of it in one hour.
+#
+# Multi-window, multi-burn-rate alerts (Google SRE workbook, chapter 5):
+#   page     2% of budget in 1h  -> burn 14.4 over 1h, confirmed over 5m
+#   page     5% of budget in 6h  -> burn 6    over 6h, confirmed over 30m
+#   ticket  10% of budget in 3d  -> burn 1    over 3d, confirmed over 6h
+groups:
+  # ONE group on purpose: rules in a group run in order, so every alert
+  # below reads the ratios recorded in the same evaluation. Separate groups
+  # run independently, and an alert could read the previous evaluation's
+  # values (that makes the unit tests flaky, among other things).
+  - name: slo-items-availability
+    rules:
+      # The error ratio of the SLI, over every window the alerts need.
+      # "or vector(0)": no 5xx series at all means 0 errors, not "no data".
+      - record: slo:sli_error:ratio_rate5m
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[5m])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[5m]))
+        labels: &slo
+          slo: items-availability
+      - record: slo:sli_error:ratio_rate30m
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[30m])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[30m]))
+        labels: *slo
+      - record: slo:sli_error:ratio_rate1h
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[1h])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[1h]))
+        labels: *slo
+      - record: slo:sli_error:ratio_rate6h
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[6h])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[6h]))
+        labels: *slo
+      - record: slo:sli_error:ratio_rate3d
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[3d])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[3d]))
+        labels: *slo
+      - record: slo:sli_error:ratio_rate30d
+        expr: (sum(rate(http_requests_total{job="app", route="/items", status=~"5.."}[30d])) or vector(0)) / sum(rate(http_requests_total{job="app", route="/items"}[30d]))
+        labels: *slo
+
+      # The objective, as a series, so dashboards and alerts do not repeat it.
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels: *slo
+
+      # How fast the budget burns right now (1 = exactly on budget).
+      - record: slo:burn_rate:1h
+        expr: slo:sli_error:ratio_rate1h / on (slo) (1 - slo:objective:ratio)
+      - record: slo:burn_rate:6h
+        expr: slo:sli_error:ratio_rate6h / on (slo) (1 - slo:objective:ratio)
+      # Share of the 30-day budget still left (1 = untouched, below 0 = SLO missed).
+      - record: slo:error_budget_remaining:ratio
+        expr: 1 - (slo:sli_error:ratio_rate30d / on (slo) (1 - slo:objective:ratio))
+
+      - alert: ItemsErrorBudgetBurnFast
+        expr: |
+          slo:sli_error:ratio_rate1h > (14.4 * 0.01)
+            and
+          slo:sli_error:ratio_rate5m > (14.4 * 0.01)
+        labels:
+          severity: critical
+        annotations:
+          summary: "items API is burning its error budget 14x too fast"
+          description: "{{ $value | humanizePercentage }} of /items requests failed over the last hour. At this rate the 30-day budget is gone in about 2 days."
+
+      - alert: ItemsErrorBudgetBurnSlow
+        expr: |
+          slo:sli_error:ratio_rate6h > (6 * 0.01)
+            and
+          slo:sli_error:ratio_rate30m > (6 * 0.01)
+        labels:
+          severity: critical
+        annotations:
+          summary: "items API is burning its error budget 6x too fast"
+          description: "{{ $value | humanizePercentage }} of /items requests failed over the last 6 hours. At this rate the 30-day budget is gone in 5 days."
+
+      - alert: ItemsErrorBudgetBurnTicket
+        expr: |
+          slo:sli_error:ratio_rate3d > (1 * 0.01)
+            and
+          slo:sli_error:ratio_rate6h > (1 * 0.01)
+        labels:
+          severity: warning
+        annotations:
+          summary: "items API is using up its error budget"
+          description: "Over 3 days the error ratio is above the 1% budget. Not urgent, but the SLO will be missed if nothing changes."

@@ -1,0 +1,41 @@
+# promtool test rules tests/recording.test.yml   (run from the prometheus/ folder)
+rule_files:
+  - ../rules/recording.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    # 1 request per second on /items (13.5 + 1.5 every 15 s), 1 in 10 failing,
+    # and 0.1 per second on /healthz.
+    # "0+13.5x40" = start at 0, add 13.5 every interval, 40 times (10 minutes).
+    input_series:
+      - series: 'http_requests_total{job="app", route="/items", status="200"}'
+        values: '0+13.5x40'
+      - series: 'http_requests_total{job="app", route="/items", status="500"}'
+        values: '0+1.5x40'
+      - series: 'http_requests_total{job="app", route="/healthz", status="200"}'
+        values: '0+1.5x40'
+
+    promql_expr_test:
+      # round(): floating point gives 0.9999999999999999, not 1.
+      - expr: round(job_route:http_requests:rate5m, 0.001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{job="app", route="/items"}'
+            value: 1
+          - labels: '{job="app", route="/healthz"}'
+            value: 0.1
+
+      - expr: round(job_route:http_requests_errors:ratio_rate5m, 0.001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{job="app", route="/items"}'
+            value: 0.1
+
+      # The whole app: 0.1 errors/s out of 1.1 requests/s.
+      - expr: round(job:http_requests_errors:ratio_rate5m, 0.001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{job="app"}'
+            value: 0.091

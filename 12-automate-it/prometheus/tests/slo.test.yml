@@ -1,0 +1,93 @@
+# promtool test rules tests/slo.test.yml   (run from the prometheus/ folder)
+# Does each burn-rate alert fire at the speed the math says, and stay quiet
+# when the app is within budget?
+rule_files:
+  - ../rules/slo.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 7 healthy hours at 1 request per second, then a total outage of /items
+  # from minute 420. The 1h error ratio passes 14.4% after 8.64 minutes;
+  # the 6h ratio passes 6% after 21.6 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="app", route="/items", status="200"}'
+        values: '0+60x420 25200x60'          # grows for 7h, then stops
+      - series: 'http_requests_total{job="app", route="/items", status="500"}'
+        values: '0x420 0+60x60'              # flat at 0, then grows: every request fails
+    alert_rule_test:
+      - alertname: ItemsErrorBudgetBurnFast
+        eval_time: 427m            # 7 minutes into the outage: 1h ratio ~12%
+        exp_alerts: []
+      - alertname: ItemsErrorBudgetBurnFast
+        eval_time: 430m            # 10 minutes in: ~15%, paging
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: items-availability
+            exp_annotations:
+              summary: "items API is burning its error budget 14x too fast"
+              description: "15.3% of /items requests failed over the last hour. At this rate the 30-day budget is gone in about 2 days."
+      - alertname: ItemsErrorBudgetBurnSlow
+        eval_time: 440m            # 20 minutes in: 6h ratio ~5.6%
+        exp_alerts: []
+      - alertname: ItemsErrorBudgetBurnSlow
+        eval_time: 445m            # 25 minutes in: ~6.9%, paging
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: items-availability
+            exp_annotations:
+              summary: "items API is burning its error budget 6x too fast"
+              description: "6.687% of /items requests failed over the last 6 hours. At this rate the 30-day budget is gone in 5 days."
+
+  # 0.5% errors for 7 hours: inside the 1% budget. Nothing may page.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="app", route="/items", status="200"}'
+        values: '0+59.7x420'
+      - series: 'http_requests_total{job="app", route="/items", status="500"}'
+        values: '0+0.3x420'
+    alert_rule_test:
+      - alertname: ItemsErrorBudgetBurnFast
+        eval_time: 7h
+        exp_alerts: []
+      - alertname: ItemsErrorBudgetBurnSlow
+        eval_time: 7h
+        exp_alerts: []
+    promql_expr_test:
+      - expr: round(slo:burn_rate:1h, 0.01)
+        eval_time: 7h
+        exp_samples:
+          - labels: '{slo="items-availability"}'
+            value: 0.5
+
+  # The same outage, fixed after 15 minutes (minute 435). The fast alert
+  # stops as soon as the 5m window is clean, while the 1h window is still
+  # far over budget: no page for a problem that is already over.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="app", route="/items", status="200"}'
+        values: '0+60x420 25200x15 25200+60x60'
+      - series: 'http_requests_total{job="app", route="/items", status="500"}'
+        values: '0x420 0+60x15 900x60'
+    alert_rule_test:
+      - alertname: ItemsErrorBudgetBurnFast
+        eval_time: 434m            # outage still on
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: items-availability
+            exp_annotations:
+              summary: "items API is burning its error budget 14x too fast"
+              description: "22.12% of /items requests failed over the last hour. At this rate the 30-day budget is gone in about 2 days."
+      - alertname: ItemsErrorBudgetBurnFast
+        eval_time: 445m            # fixed 10 minutes ago: resolved
+        exp_alerts: []
+    promql_expr_test:
+      - expr: round(slo:sli_error:ratio_rate1h, 0.01)
+        eval_time: 445m            # ...although the last hour is still about 25% errors
+        exp_samples:
+          - labels: '{slo="items-availability"}'
+            value: 0.26

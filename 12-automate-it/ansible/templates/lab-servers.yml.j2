@@ -1,0 +1,9 @@
+# Written by ansible/site.yml from the inventory. Do not edit: run the playbook.
+{% for group in ['lb', 'app', 'db'] %}
+- targets:
+{% for host in groups[group] %}
+    - "{{ host }}:{{ hostvars[host].node_exporter_port | default(9100) }}"
+{% endfor %}
+  labels:
+    role: {{ group }}
+{% endfor %}

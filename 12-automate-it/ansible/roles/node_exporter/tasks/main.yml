@@ -1,0 +1,77 @@
+---
+# Release files are named node_exporter-<version>.linux-<arch>.tar.gz.
+- name: Map the CPU architecture to the release name
+  ansible.builtin.set_fact:
+    node_exporter_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+# Download on the controller, once per architecture, and check it against the
+# project's published checksums. The servers never reach GitHub.
+- name: Create the download cache (controller)
+  ansible.builtin.file:
+    path: "{{ node_exporter_cache_dir }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Download the release archive (controller)
+  ansible.builtin.get_url:
+    url: "{{ _base }}/node_exporter-{{ node_exporter_version }}.linux-{{ item }}.tar.gz"
+    checksum: "sha256:{{ _base }}/sha256sums.txt"
+    dest: "{{ node_exporter_cache_dir }}/"
+    mode: "0644"
+  vars:
+    _base: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}"
+  loop: "{{ ansible_play_hosts | map('extract', hostvars, 'node_exporter_arch') | unique }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Create the node_exporter system user
+  ansible.builtin.user:
+    name: node_exporter
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+# Unpacks to /opt/node_exporter-<version>.linux-<arch>/
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ node_exporter_cache_dir }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz"
+    dest: /opt
+    creates: "/opt/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+
+- name: Point /usr/local/bin/node_exporter at this version
+  ansible.builtin.file:
+    src: "/opt/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    state: link
+  notify: Restart node_exporter
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    mode: "0644"
+  notify: Restart node_exporter
+
+- name: Enable and start node_exporter
+  ansible.builtin.systemd_service:
+    name: node_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# Restart now if something changed, so the check below tests the new version.
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until it answers
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+    return_content: false
+  register: _metrics
+  until: _metrics.status == 200
+  retries: 10
+  delay: 1
