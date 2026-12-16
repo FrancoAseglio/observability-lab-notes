@@ -1,0 +1,51 @@
+# Alerting rules: an expression that returns series when something is wrong.
+# Every series it returns is one alert.
+groups:
+  - name: app-alerts
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m                    # must stay true this long before it fires
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: AppMetricsMissing
+        expr: absent(up{job="app"})
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No app target at all"
+          description: "The app job is missing from Prometheus: check the scrape configuration."
+
+      - alert: HighErrorRate
+        expr: job_route:http_requests_errors:ratio_rate5m > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.route }}: {{ $value | humanizePercentage }} of requests fail"
+          description: "More than 5% of requests to {{ $labels.route }} answered 5xx for 2 minutes."
+
+      - alert: HighLatency
+        expr: job_route:http_request_duration_seconds:p95_5m > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.route }}: p95 latency is {{ $value | humanizeDuration }}"
+          description: "95% of requests to {{ $labels.route }} should take under 500ms."
+
+  - name: prometheus-alerts
+    rules:
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus is not running the configuration on disk"
+          description: "The last reload failed: the next restart will fail too. Run promtool check config."

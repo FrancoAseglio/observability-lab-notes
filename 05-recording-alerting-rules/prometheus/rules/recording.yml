@@ -1,0 +1,32 @@
+# Recording rules: queries Prometheus runs every evaluation_interval and
+# stores as new series. Name them  level:metric:operations
+#   level      = the labels that are left (job, job_route...)
+#   metric     = the metric they come from
+#   operations = what was done to it (rate5m, ratio_rate5m, p95_5m...)
+groups:
+  - name: app-red
+    rules:
+      # Rate: requests per second, per route.
+      - record: job_route:http_requests:rate5m
+        expr: sum by (job, route) (rate(http_requests_total[5m]))
+
+      # Errors: share of requests answered with a 5xx, per route.
+      - record: job_route:http_requests_errors:ratio_rate5m
+        expr: |
+          sum by (job, route) (rate(http_requests_total{status=~"5.."}[5m]))
+            /
+          job_route:http_requests:rate5m
+
+      # Duration: 95th percentile latency, per route.
+      - record: job_route:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (job, route, le) (rate(http_request_duration_seconds_bucket[5m])))
+
+      # The same three for the whole app: built from the per-route series.
+      - record: job:http_requests:rate5m
+        expr: sum by (job) (job_route:http_requests:rate5m)
+
+      - record: job:http_requests_errors:ratio_rate5m
+        expr: |
+          sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+            /
+          job:http_requests:rate5m

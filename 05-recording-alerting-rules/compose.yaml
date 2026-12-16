@@ -1,0 +1,56 @@
+# Lab 5: the same stack as Lab 4; Prometheus now also loads rule files.
+name: obs-lab
+
+include:
+  - path:
+      - ../lab-env/compose.yaml      # app, mongodb, loadgen
+      - ./app-metrics.yaml           # METRICS_ENABLED=true
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prom-data:/prometheus
+    restart: unless-stopped
+
+  # The host: CPU, memory, disks, network. On a Mac, "the host" is the Linux
+  # VM that Docker Desktop runs, not macOS itself.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+    pid: host                         # see the host's processes, not the container's
+    volumes:
+      - /:/host:ro                    # on a Linux server: /:/host:ro,rslave (Docker Desktop refuses rslave)
+    restart: unless-stopped
+
+  # Every container: CPU, memory, network, filesystem, read from the cgroups.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true                       # containers only, not every cgroup on the VM
+      - --housekeeping_interval=10s              # collect every 10 s instead of every 1 s
+      - --store_container_labels=false           # do NOT turn every Docker label into a metric label
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+      - --disable_metrics=percpu,sched,tcp,udp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl,advtcp,process,cpuset,memory_numa
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro            # container names and labels
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro   # Docker's containerd image store
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    restart: unless-stopped
+
+volumes:
+  prom-data:
