@@ -1,0 +1,25 @@
+/* "Terminal window" card used by the start, question and results screens. */
+.window {
+  border: 1px solid var(--border); border-radius: var(--radius-xl);
+  background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
+}
+.window__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.75rem 1rem; background: var(--elevated); border-bottom: 1px solid var(--border);
+}
+.window__bar--sm { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+.window__left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.window__title { margin-left: 0.5rem; font: 0.75rem var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.window__meta { font: 0.75rem var(--font-mono); color: var(--primary); white-space: nowrap; }
+.window__meta--ok { color: var(--green); }
+.window__body { padding: 1.5rem; }
+
+.dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--border); }
+.dot--red { background: #ff5f56; }
+.dot--yellow { background: #ffbd2e; }
+.dot--green { background: #27c93f; }
+.window__bar--sm .dot { width: 0.625rem; height: 0.625rem; }
+
+@media (min-width: 640px) {
+  .window__body { padding: 2.5rem; }
+}

@@ -1,0 +1,43 @@
+/* Buttons, tags, link-style buttons and alert banners shared across screens. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.625rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid transparent;
+  font: 600 0.875rem var(--font-sans);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn--primary { background: var(--primary); color: #fff; }
+.btn--primary:hover { background: var(--primary-hover); }
+.btn--primary:disabled { background: var(--elevated); color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+.btn--success { background: var(--green); color: var(--on-color); font-weight: 700; }
+.btn--success:hover { background: var(--green-hover); }
+.btn--ghost { background: var(--bg); border-color: var(--border); color: var(--muted); }
+.btn--ghost:hover { background: var(--elevated); color: var(--text); }
+.btn--ghost:disabled { opacity: 0.4; pointer-events: none; }
+.btn--warn { background: var(--tint-amber); border-color: var(--line-amber); color: var(--amber); }
+.btn--warn:hover { background: color-mix(in srgb, var(--amber) 25%, transparent); }
+.btn--lg { padding: 0.875rem 1.5rem; font-size: 1rem; box-shadow: 0 10px 15px -3px color-mix(in srgb, var(--primary) 20%, transparent); }
+.btn--lg:disabled { box-shadow: none; }
+
+.link-btn { font: 0.75rem var(--font-mono); color: var(--accent); }
+.link-btn:hover { text-decoration: underline; }
+.link-btn--muted { color: var(--muted); }
+.link-btn--warn { color: var(--amber); }
+
+.tag {
+  padding: 0.25rem 0.625rem; border-radius: var(--radius-sm);
+  background: var(--elevated); border: 1px solid var(--border);
+  font: 0.75rem var(--font-mono); color: var(--accent); white-space: nowrap;
+}
+.tag--type { background: var(--bg); color: var(--muted); }
+.tag--easy { background: var(--tint-green); border-color: var(--line-green); color: var(--green); padding: 0.125rem 0.5rem; }
+.tag--intermediate { background: var(--tint-amber); border-color: var(--line-amber); color: var(--amber); padding: 0.125rem 0.5rem; }
+.tag--advanced { background: var(--tint-red); border-color: var(--line-red); color: var(--red); padding: 0.125rem 0.5rem; }
+
+.alert {
+  padding: 0.875rem; border-radius: var(--radius-lg); font: 0.75rem var(--font-mono);
+}
+.alert--warn { background: var(--tint-amber); border: 1px solid var(--line-amber); color: var(--amber); }
+.alert--error { background: var(--tint-red); border: 1px solid var(--line-red); color: var(--red); }
+.alert strong { display: block; margin-bottom: 0.25rem; }
+.alert ul { padding-left: 1.25rem; }
+.alert code { background: rgba(255,255,255,0.08); padding: 0.0625rem 0.3rem; border-radius: 4px; }

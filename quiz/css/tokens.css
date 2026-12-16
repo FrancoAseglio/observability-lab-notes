@@ -1,0 +1,43 @@
+/* Design tokens: every colour, font and radius used by the quiz lives here. */
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --elevated: #1c2128;
+  --border: #30363d;
+  --code-bg: #090c10;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --on-color: #0d1117;
+
+  --accent: #58a6ff;
+  --primary: #cc1f1f;
+  --primary-hover: #e03a3a;
+  --green: #3fb950;
+  --green-hover: #2ea043;
+  --red: #f85149;
+  --amber: #d29922;
+  --purple: #bc8cff;
+  --teal: #2dd4bf;
+  --pink: #f472b6;
+
+  /* Soft backgrounds and outlines derived from the colours above */
+  --tint-primary: color-mix(in srgb, var(--primary) 12%, transparent);
+  --tint-accent: color-mix(in srgb, var(--accent) 15%, transparent);
+  --tint-green: color-mix(in srgb, var(--green) 12%, transparent);
+  --tint-red: color-mix(in srgb, var(--red) 12%, transparent);
+  --tint-amber: color-mix(in srgb, var(--amber) 12%, transparent);
+  --line-primary: color-mix(in srgb, var(--primary) 40%, transparent);
+  --line-green: color-mix(in srgb, var(--green) 40%, transparent);
+  --line-red: color-mix(in srgb, var(--red) 40%, transparent);
+  --line-amber: color-mix(in srgb, var(--amber) 40%, transparent);
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
