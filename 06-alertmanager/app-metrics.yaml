@@ -1,0 +1,5 @@
+# Merged over ../lab-env/compose.yaml: switches the app's /metrics on.
+services:
+  app:
+    environment:
+      METRICS_ENABLED: "true"

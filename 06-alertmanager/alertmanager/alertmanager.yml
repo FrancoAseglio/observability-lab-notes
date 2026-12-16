@@ -1,0 +1,37 @@
+# Lab 6: who hears about which alert, grouped how, and how often.
+global:
+  resolve_timeout: 5m
+
+# The routing tree. Every alert enters at the top and goes down to the
+# first child route that matches it; if none matches, the top route's
+# receiver gets it.
+route:
+  receiver: tickets                 # the default: someone looks during working hours
+  group_by: [alertname]             # one notification per alert name, listing every instance
+  group_wait: 30s                   # wait this long for more alerts of a new group
+  group_interval: 2m                # then send changes to the group at most this often
+  repeat_interval: 1h               # re-send an unchanged, still-firing group this often
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: pager               # wake someone up
+      group_wait: 10s
+
+receivers:
+  - name: pager
+    webhook_configs:
+      - url: http://webhook:9095/pager
+        send_resolved: true         # also tell them when it is over
+  - name: tickets
+    webhook_configs:
+      - url: http://webhook:9095/tickets
+        send_resolved: true
+
+# While a SOURCE alert fires, matching TARGET alerts are not sent.
+inhibit_rules:
+  # The database is down: the errors and slowness of the app are symptoms.
+  - source_matchers:
+      - alertname="MongoDBDown"
+    target_matchers:
+      - alertname=~"HighErrorRate|HighLatency"
+    equal: [job]                    # only for the same job
