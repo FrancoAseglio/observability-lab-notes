@@ -1,0 +1,22 @@
+# Lab 1: Prometheus on its own, scraping itself.
+# Every lab uses the project name "obs-lab": starting the next lab's
+# compose.yaml with --remove-orphans turns this stack into that one,
+# and the Prometheus data volume carries over.
+name: obs-lab
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle          # allows POST /-/reload
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro # a folder, not a single file: edits show up inside
+      - prom-data:/prometheus
+    restart: unless-stopped
+
+volumes:
+  prom-data:

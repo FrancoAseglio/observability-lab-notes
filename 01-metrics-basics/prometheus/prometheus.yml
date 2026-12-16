@@ -1,0 +1,15 @@
+# Lab 1: the smallest useful Prometheus configuration.
+global:
+  scrape_interval: 15s        # how often every target is scraped
+  evaluation_interval: 15s    # how often rules are evaluated (Lab 5)
+
+scrape_configs:
+  # Prometheus exposes its own metrics on :9090/metrics.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Nothing runs here yet: Lab 2 starts node-exporter.
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
