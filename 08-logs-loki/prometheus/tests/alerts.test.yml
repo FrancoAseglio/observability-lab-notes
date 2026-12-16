@@ -1,0 +1,65 @@
+# promtool test rules tests/alerts.test.yml   (run from the prometheus/ folder)
+rule_files:
+  - ../rules/recording.yml
+  - ../rules/alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # The app target stops answering at minute 2.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="app", instance="app:3000"}'
+        values: '1x7 0x20'        # 8 samples of 1 (0 to 1m45s), then 0
+    alert_rule_test:
+      - alertname: TargetDown
+        eval_time: 2m30s           # down for 30s: still pending, nothing fires
+        exp_alerts: []
+      - alertname: TargetDown
+        eval_time: 3m30s           # down for 1m30s: firing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: app
+              instance: app:3000
+            exp_annotations:
+              summary: "app target app:3000 is down"
+              description: "Prometheus could not scrape app:3000 for more than 1 minute."
+
+  # 20% of /items requests fail from the start.
+  - interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="app", route="/items", status="200"}'
+        values: '0+12x60'
+      - series: 'http_requests_total{job="app", route="/items", status="500"}'
+        values: '0+3x60'
+    alert_rule_test:
+      - alertname: HighErrorRate
+        eval_time: 1m              # true, but not for 2 minutes yet
+        exp_alerts: []
+      - alertname: HighErrorRate
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: app
+              route: /items
+            exp_annotations:
+              summary: "/items: 20% of requests fail"
+              description: "More than 5% of requests to /items answered 5xx for 2 minutes."
+
+  # No app target at all.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="node", instance="node-exporter:9100"}'
+        values: '1x40'
+    alert_rule_test:
+      - alertname: AppMetricsMissing
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: app
+            exp_annotations:
+              summary: "No app target at all"
+              description: "The app job is missing from Prometheus: check the scrape configuration."

@@ -1,0 +1,6 @@
+# Merged over ../lab-env/compose.yaml: metrics on, and logs as JSON lines.
+services:
+  app:
+    environment:
+      METRICS_ENABLED: "true"
+      LOG_FORMAT: json
