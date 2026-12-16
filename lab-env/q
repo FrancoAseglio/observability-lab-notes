@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Run a PromQL instant query against the local Prometheus and print one line
+# per series:  name{label="value",...}  value
+#
+#   ../lab-env/q 'up'
+#   ../lab-env/q 'rate(http_requests_total[1m])'
+#
+# It is the same call as Lab 1, Step 3:
+#   curl -s localhost:9090/api/v1/query --data-urlencode 'query=up' | jq
+# PROM_URL changes the server (default http://localhost:9090).
+set -euo pipefail
+
+if [ $# -lt 1 ]; then
+  echo "usage: $0 '<PromQL expression>'" >&2
+  exit 2
+fi
+
+curl -sS "${PROM_URL:-http://localhost:9090}/api/v1/query" --data-urlencode "query=$1" | jq -r '
+  def series: (.metric.__name__ // "") + "{" +
+    (.metric | del(.__name__) | to_entries | map("\(.key)=\"\(.value)\"") | join(",")) + "}";
+  if .status != "success" then "error: \(.error)"
+  elif (.data.result | length) == 0 then "(no data)"
+  elif .data.resultType == "vector" then .data.result[] | series + "  " + .value[1]
+  # A range vector (expr[5m]): every raw sample, as value@unix-time
+  elif .data.resultType == "matrix" then
+    .data.result[] | series + "  " + ([.values[] | "\(.[1])@\(.[0] | floor)"] | join(" "))
+  elif .data.resultType == "scalar" then .data.result[1]
+  else .data.result | tostring
+  end'

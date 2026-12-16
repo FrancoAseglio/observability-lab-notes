@@ -1,0 +1,22 @@
+# The app's dependencies (installed in the image, not here)
+node_modules/
+
+# Session 1 and later: backups that "sed -i.bak" leaves next to the configs
+*.bak
+
+# Session 12: Ansible's download cache and the generated targets file
+/12-automate-it/ansible/.cache/
+/12-automate-it/prometheus/targets/*.yml
+*.retry
+
+# Session 12: Terraform working files and state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.auto.tfvars
+# NOTE: .terraform.lock.hcl is NOT ignored on purpose: commit it.
+
+# Editors and OS
+.DS_Store
+*.swp
