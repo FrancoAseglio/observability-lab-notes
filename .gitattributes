@@ -1,0 +1,7 @@
+# How GitHub counts this repo's languages (the language on the repo card).
+# The quiz is a web page: leave its JavaScript, CSS and HTML out of the count.
+quiz/** linguist-vendored
+
+# YAML is the main language of this series: count it (GitHub skips YAML by default).
+*.yml  linguist-detectable
+*.yaml linguist-detectable
