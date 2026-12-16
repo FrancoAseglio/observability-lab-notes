@@ -1,0 +1,63 @@
+# The items app: the same image as the Compose labs, loaded into the
+# cluster with "kind load docker-image" (Step 2).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: items-app
+  namespace: items
+  labels:
+    app.kubernetes.io/name: items-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: items-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: items-app
+    spec:
+      containers:
+        - name: app
+          image: obs-lab/items-app:1.0
+          imagePullPolicy: IfNotPresent     # never try Docker Hub: the image is local
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: MONGO_HOST
+              value: mongodb
+            - name: MONGO_PORT
+              value: "27017"
+            - name: MONGO_DB
+              value: itemsdb
+            - name: METRICS_ENABLED
+              value: "true"
+            - name: LOG_FORMAT
+              value: json
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: items-app
+  namespace: items
+  labels:
+    app.kubernetes.io/name: items-app   # the ServiceMonitor selects Services by label
+spec:
+  selector:
+    app.kubernetes.io/name: items-app
+  ports:
+    - name: http                        # the ServiceMonitor refers to the port by name
+      port: 80
+      targetPort: http

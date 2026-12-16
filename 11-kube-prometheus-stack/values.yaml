@@ -1,0 +1,55 @@
+# Lab 11: kube-prometheus-stack on Docker Desktop's Kubernetes.
+# Only what differs from the chart's defaults. See them all with:
+#   helm show values prometheus-community/kube-prometheus-stack --version 96.0.0
+
+# Short names: kps-prometheus, kps-alertmanager, kps-operator...
+# instead of kps-kube-prometheus-stack-prometheus.
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 1d                       # a lab: one day is plenty
+    resources:
+      requests:
+        memory: 400Mi
+    # By default the operator only picks ServiceMonitors and rules that carry
+    # this release's label (release: kps). Step 4 shows what that means.
+    # serviceMonitorSelectorNilUsesHelmValues: true    (the default)
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        memory: 50Mi
+
+grafana:
+  adminPassword: admin                  # lab only
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard          # any ConfigMap with this label...
+      labelValue: "1"
+      searchNamespace: ALL              # ...in any namespace becomes a dashboard
+      folderAnnotation: grafana_folder  # ...in the folder this annotation names
+      provider:
+        foldersFromFilesStructure: true # needed for folderAnnotation to work
+
+# Docker Desktop runs etcd, the scheduler, the controller manager and
+# kube-proxy so that their metrics listen on 127.0.0.1 inside the node:
+# Prometheus cannot reach them, and they would show as down forever.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# Docker Desktop refuses the rslave mount propagation node-exporter uses
+# for the host's root filesystem (the same problem as Lab 2).
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false

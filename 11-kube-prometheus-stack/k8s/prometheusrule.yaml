@@ -1,0 +1,29 @@
+# Lab 5's RED recording rules and one alert, as a Kubernetes object.
+# The operator writes it to a rule file and reloads Prometheus.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: items-app
+  namespace: items
+  labels:
+    release: kps          # same selection rule as ServiceMonitors
+spec:
+  groups:
+    - name: items-app-red
+      rules:
+        - record: job_route:http_requests:rate5m
+          expr: sum by (job, route) (rate(http_requests_total{job="app"}[5m]))
+        - record: job_route:http_requests_errors:ratio_rate5m
+          expr: |
+            sum by (job, route) (rate(http_requests_total{job="app", status=~"5.."}[5m]))
+              /
+            job_route:http_requests:rate5m
+        - record: job_route:http_request_duration_seconds:p95_5m
+          expr: histogram_quantile(0.95, sum by (job, route, le) (rate(http_request_duration_seconds_bucket{job="app"}[5m])))
+        - alert: ItemsHighErrorRate
+          expr: job_route:http_requests_errors:ratio_rate5m > 0.05
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.route }}: {{ $value | humanizePercentage }} of requests fail"

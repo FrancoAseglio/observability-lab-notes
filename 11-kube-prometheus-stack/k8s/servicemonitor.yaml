@@ -1,0 +1,25 @@
+# "Scrape every Service labelled app.kubernetes.io/name=items-app, on its
+# port named http, at /metrics." The Prometheus Operator turns this into a
+# scrape job and reloads Prometheus: nobody edits prometheus.yml.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: items-app
+  namespace: items
+  labels:
+    release: kps          # the Prometheus of release "kps" only selects monitors with this label
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: items-app
+  namespaceSelector:
+    matchNames: [items]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      relabelings:
+        # Keep the job name of the Compose labs (job="app"), so the same
+        # queries, rules and dashboards work here unchanged.
+        - targetLabel: job
+          replacement: app

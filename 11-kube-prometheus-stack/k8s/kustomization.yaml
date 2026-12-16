@@ -1,0 +1,33 @@
+# Lab 11: the items app on Kubernetes, and how the monitoring stack finds it.
+#   kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - mongodb.yaml
+  - app.yaml
+  - loadgen.yaml
+  - servicemonitor.yaml     # "scrape the app": replaces a scrape_configs job
+  - prometheusrule.yaml     # recording and alerting rules: replaces a rule file
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  # The load generator's script.
+  - name: loadgen-script
+    namespace: items
+    files:
+      - loadgen/load.js
+  # The RED dashboard. Grafana's sidecar loads every ConfigMap labelled
+  # grafana_dashboard: "1", from any namespace.
+  - name: items-red-dashboard
+    namespace: items
+    files:
+      - dashboards/items-red.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Observability Lab
