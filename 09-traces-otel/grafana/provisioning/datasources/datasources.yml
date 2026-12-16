@@ -1,0 +1,60 @@
+# Data sources Grafana creates at start, from this file.
+# Change the file and restart Grafana: there is nothing to click.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus                 # dashboards refer to data sources by uid
+    type: prometheus
+    access: proxy                   # Grafana's server calls Prometheus, not your browser
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s             # = scrape_interval: makes $__rate_interval right
+
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: http://alertmanager:9093
+    editable: false
+    jsonData:
+      implementation: prometheus
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
+      # A log line's trace_id becomes a "View trace" button that opens Tempo.
+      derivedFields:
+        - name: trace_id
+          matcherType: label            # read it from structured metadata, not a regex
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: "$${__value.raw}"           # $$: Grafana expands ${...} env vars in these files
+          urlDisplayLabel: View trace
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # From a span to the log lines of the same trace.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: "-1m"
+        spanEndTimeShift: "1m"
+        customQuery: true
+        query: '{service="app"} | trace_id="$${__trace.traceId}"'
+      # The service graph tab, from the metrics Tempo writes to Prometheus.
+      serviceMap:
+        datasourceUid: prometheus
+      nodeGraph:
+        enabled: true

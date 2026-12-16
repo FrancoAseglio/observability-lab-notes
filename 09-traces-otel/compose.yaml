@@ -1,0 +1,160 @@
+# Lab 9: Lab 8 plus traces: the app sends spans (OTLP) to the OpenTelemetry
+# Collector, which forwards them to Tempo. Tempo also turns them into
+# metrics (span metrics, service graph) written to Prometheus.
+name: obs-lab
+
+include:
+  - path:
+      - ../lab-env/compose.yaml      # app, mongodb, loadgen
+      - ./app-settings.yaml          # metrics, JSON logs, OTEL_ENABLED=true
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+      - --web.enable-remote-write-receiver   # Tempo writes span metrics here
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prom-data:/prometheus
+    restart: unless-stopped
+
+  # The host: CPU, memory, disks, network. On a Mac, "the host" is the Linux
+  # VM that Docker Desktop runs, not macOS itself.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+    pid: host                         # see the host's processes, not the container's
+    volumes:
+      - /:/host:ro                    # on a Linux server: /:/host:ro,rslave (Docker Desktop refuses rslave)
+    restart: unless-stopped
+
+  # Every container: CPU, memory, network, filesystem, read from the cgroups.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true                       # containers only, not every cgroup on the VM
+      - --housekeeping_interval=10s              # collect every 10 s instead of every 1 s
+      - --store_container_labels=false           # do NOT turn every Docker label into a metric label
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+      - --disable_metrics=percpu,sched,tcp,udp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl,advtcp,process,cpuset,memory_numa
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro            # container names and labels
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro   # Docker's containerd image store
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager          # silences and notification log survive restarts
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - am-data:/alertmanager
+    restart: unless-stopped
+
+  # Stands in for Slack, PagerDuty or e-mail: prints what it receives.
+  webhook:
+    image: node:22-alpine
+    command: ["node", "/receiver/receiver.js"]
+    ports:
+      - "9095:9095"
+    volumes:
+      - ../lab-env/webhook:/receiver:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin          # lab only
+      GF_USERS_DEFAULT_THEME: dark
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro   # data sources + where dashboards live
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro   # the dashboard JSON files
+      # No volume for /var/lib/grafana on purpose: everything that matters
+      # comes from the files above. Step 6 shows what that costs.
+    restart: unless-stopped
+
+  # Stores log lines, indexed only by their labels.
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  # The collector: finds the containers through the Docker API, reads
+  # their output, adds labels, and pushes the lines to Loki.
+  alloy:
+    image: grafana/alloy:v1.22.1
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345   # its UI: the pipeline as a graph
+      - --storage.path=/var/lib/alloy/data
+    ports:
+      - "12345:12345"
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data            # remembers how far it read each container
+    restart: unless-stopped
+
+  # Receives spans from the app (OTLP), batches them, sends them on.
+  # The app only knows this address, never Tempo's.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector:/etc/otelcol:ro
+    restart: unless-stopped
+
+  # Stores traces, finds them by ID or by TraceQL search.
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yml"]
+    user: "0"                                     # write to the tempo-data volume
+    ports:
+      - "3200:3200"
+    volumes:
+      - ./tempo:/etc/tempo:ro
+      - tempo-data:/var/tempo
+    restart: unless-stopped
+
+  # Loki's command-line client. Not a server: run it with
+  #   docker compose run --rm logcli query '{service="app"}'
+  logcli:
+    image: grafana/logcli:3.7.11
+    environment:
+      LOKI_ADDR: http://loki:3100
+    profiles: ["tools"]                           # not started by "up"
+
+volumes:
+  prom-data:
+  am-data:
+  loki-data:
+  alloy-data:
+  tempo-data:
