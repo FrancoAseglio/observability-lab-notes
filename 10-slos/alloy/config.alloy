@@ -1,0 +1,67 @@
+// Lab 10 (same as Lab 9): Lab 8, plus the trace_id of each app line kept as structured metadata.
+// Collect the output of every obs-lab container and send it to Loki.
+// Read it top to bottom: each block is a component, and forward_to /
+// targets connect them into a pipeline. See it as a graph on :12345.
+
+// 1. Find the containers, through the Docker API.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// 2. Keep only this lab's containers, and choose the labels.
+//    Labels are the index: keep them few and low-cardinality.
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "obs-lab"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+// 3. Read each container's stdout and stderr.
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.app.receiver]
+}
+
+// 4. For the app only: parse the JSON line and promote "level" to a label,
+//    so {service="app", level="error"} is a fast, indexed query.
+//    trace_id has a new value on every line: as a label it would create a
+//    stream per request. Structured metadata attaches it to the line
+//    instead, outside the index, and Grafana can still link it to Tempo.
+loki.process "app" {
+  stage.match {
+    selector = "{service=\"app\"}"
+
+    stage.json {
+      expressions = { level = "level", trace_id = "trace_id" }
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+    stage.structured_metadata {
+      values = { trace_id = "" }
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// 5. Push to Loki.
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
