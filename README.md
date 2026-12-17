@@ -1,15 +1,15 @@
 # 🔭 Observability Lab Notes
 
-Hands-on monitoring labs that run **entirely on your laptop**: no cloud
-account, no SaaS. You take the same Node.js + MongoDB app used in my Docker,
-Terraform and Ansible lab notes and make it observable, one signal at a time:
-**metrics** with Prometheus, **alerts** with Alertmanager, **dashboards** with
-Grafana, **logs** with Loki, **traces** with OpenTelemetry and Tempo, then
-**SLOs**, Kubernetes, and automation with Ansible and Terraform.
+Hands-on monitoring labs that run **entirely on your laptop**:      
+no cloud account, no SaaS. 
 
-The app has a built-in **chaos switch** (`PUT /chaos`) that adds errors and
-latency on demand, and a load generator keeps traffic flowing, so every lab
-has something real to see break and recover.
+You take the same Node.js + MongoDB app used in my Docker, Terraform and Ansible lab notes and make it observable, one signal at a time:    
+**metrics** with Prometheus, **alerts** with Alertmanager, **dashboards** with Grafana,     
+**logs** with Loki, **traces** with OpenTelemetry and Tempo,     
+then **SLOs**, Kubernetes, and automation with Ansible and Terraform.
+
+The app has a built-in **chaos switch** (`PUT /chaos`) that adds errors and latency on demand,     
+and a load generator keeps traffic flowing, so every lab has something real to see break and recover.
 
 Notes from my own learning path. Not perfect, but hopefully useful. Issues and PRs welcome!
 
@@ -30,37 +30,36 @@ Notes from my own learning path. Not perfect, but hopefully useful. Issues and P
 | 11 | [`11-kube-prometheus-stack`](11-kube-prometheus-stack/) | The Helm chart and the Prometheus Operator: `ServiceMonitor`, `PrometheusRule`, dashboards from ConfigMaps |
 | 12 | [`12-automate-it`](12-automate-it/) | An Ansible role for node-exporter, targets from `file_sd_configs`, Grafana folders and dashboards with Terraform, drift |
 
-Suggested order: follow the numbers. Labs 1 to 10 build one stack step by
-step; each lab's folder holds the whole stack as it is at that point, so you
-can also start at any lab (each README has a **Bootstrap** section).
+Suggested order: follow the numbers.     
+Labs 1 to 10 build one stack step by step;     
+each lab's folder holds the whole stack as it is at that point, so you can also start at any lab (each README has a **Bootstrap** section).
 
 Test yourself afterwards with the [interactive quiz](quiz/): open
 `quiz/index.html` in a browser.
 
 ## The lab stack
 
-Labs 1 to 10 and 12 run with Docker Compose, all under one project name
-(`obs-lab`). Running `docker compose up -d --remove-orphans` from the next
-lab's folder turns the running stack into that lab's: new services start,
-changed ones are recreated, the data volumes stay.
+Labs 1 to 10 and 12 run with Docker Compose, all under one project name (`obs-lab`).     
+Running `docker compose up -d --remove-orphans` from the next lab's folder turns the running stack into that lab's:     
+new services start, changed ones are recreated, the data volumes stay.
 
 ```text
                          your browser / curl / ../lab-env/q
-    :8000      :9090        :9093          :3000      :3100     :3200
-  ┌──────┐  ┌──────────┐  ┌────────────┐  ┌───────┐  ┌──────┐  ┌───────┐
-  │ app  │◄─┤Prometheus├─►│Alertmanager├─►│webhook│  │ Loki │  │ Tempo │
-  └─┬──┬─┘  └────┬─────┘  └────────────┘  └───────┘  └──▲───┘  └───▲───┘
-    │  │  scrapes│ node-exporter, cAdvisor,                │          │
-    │  │         │ the app, the stack itself        Alloy (logs)  OTel Collector
-    │  │         ▼                                                    ▲
-    │  │      Grafana: data sources and dashboards from files         │
-    │  └──── spans (OTLP) ────────────────────────────────────────────┘
-    ▼
+  :8000      :9090        :9093          :3000     :3100     :3200
+  ┌───┐  ┌──────────┐  ┌────────────┐  ┌───────┐  ┌────┐  ┌─────┐
+  │app│◄─┤Prometheus├─►│Alertmanager├─►│webhook│  │Loki│  │Tempo│
+  └┬┬─┘  └────┬─────┘  └────────────┘  └───────┘  └─▲──┘  └──▲──┘
+   ││  scrapes│ node-exporter, cAdvisor,            │        │
+   ││         │ the app, the stack itself    Alloy (logs) OTel Collector
+   ││         ▼                                              ▲
+   ││     Grafana: data sources and dashboards from files    │
+   │└──── spans (OTLP) ──────────────────────────────────────┘
+   ▼
   MongoDB          k6 load generator: steady traffic to the app
 ```
 
-Lab 11 uses Docker Desktop's Kubernetes instead. Lab 12 adds the four
-servers of [Ansible Lab Notes](../ansible-lab-notes/).
+Lab 11 uses Docker Desktop's Kubernetes instead.     
+Lab 12 adds the four servers of [Ansible Lab Notes](../ansible-lab-notes/).
 
 The shared pieces live in [`lab-env/`](lab-env/):
 
@@ -85,8 +84,7 @@ The shared pieces live in [`lab-env/`](lab-env/):
 | 3200 | Tempo | 9 |
 | 9091, 3001, 8001 | Port-forwards to Prometheus, Grafana and the app on Kubernetes | 11 |
 
-The app listens on **8000**, not 8080, so this stack can run next to the
-Ansible lab's load balancer.
+The app listens on **8000**, not 8080, so this stack can run next to the Ansible lab's load balancer.
 
 ## Prerequisites
 
@@ -112,8 +110,8 @@ helm version               # lab 11
 
 Every image is pinned to a version (Prometheus v3.17, Alertmanager v0.35,
 Grafana 13.3, Loki 3.7, Alloy v1.22, Tempo 3.1, OpenTelemetry Collector
-0.167, kube-prometheus-stack 96.0). Config formats change between major
-versions, and the labs show real output.
+0.167, kube-prometheus-stack 96.0).     
+Config formats change between major versions, and the labs show real output.
 
 ## Before you start
 
@@ -152,18 +150,16 @@ versions, and the labs show real output.
 └── README.md
 ```
 
-The app in `app/` started as the one in the Docker lab notes. The
-observability code is in `app/observability/`: `metrics.js`, `logger.js`,
-`tracing.js` and `chaos.js`, each switched on by an environment variable
-(`METRICS_ENABLED`, `LOG_FORMAT`, `OTEL_ENABLED`), so the early labs start
-from an app that exposes nothing.
+The app in `app/` started as the one in the Docker lab notes.    
+The observability code is in `app/observability/`:     
+`metrics.js`, `logger.js`, `tracing.js` and `chaos.js`, each switched on by an environment variable    
+(`METRICS_ENABLED`, `LOG_FORMAT`, `OTEL_ENABLED`), so the early labs start from an app that exposes nothing.
 
 ## Remove everything
 
-Each lab's **Cleanup** keeps the data volumes and every image, because
-the next lab uses them again. When you finish the series, or need the disk
-space back (about 8 GB of images), this removes everything the labs
-created. Any lab pulls or builds what it needs again.
+Each lab's **Cleanup** keeps the data volumes and every image, because the next lab uses them again.     
+When you finish the series, or need the disk space back (about 8 GB of images),     
+this removes everything the labs created. Any lab pulls or builds what it needs again.
 
 ```bash
 # Lab 12 first, if it is still running (from 12-automate-it/)
@@ -197,7 +193,7 @@ docker image ls --format '{{.ID}} {{.Repository}}' \
 docker builder prune -af
 ```
 
-Lab 12 also uses the servers of [Ansible Lab Notes](../ansible-lab-notes/):
+Lab 12 also uses the servers of [Ansible Lab Notes](../ansible-lab-notes/):     
 its README's **Remove everything** removes them.
 
 Notes:
@@ -209,9 +205,9 @@ Notes:
 - `docker builder prune` clears the build cache of the whole machine, not
   only these labs'.
 
-Check: `docker ps -a --filter name=obs-lab`, `docker volume ls --filter name=obs-lab`,
-`helm list -A` and `helm repo list` show nothing, and `docker image ls` shows
-none of the images above.
+Check:     
+`docker ps -a --filter name=obs-lab`, `docker volume ls --filter name=obs-lab`, `helm list -A` and `helm repo list` show nothing,      
+and `docker image ls` shows none of the images above.
 
 ## License
 
