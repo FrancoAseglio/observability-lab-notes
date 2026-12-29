@@ -1,6 +1,6 @@
 # Lab 12: the Lab 10 stack. New here: Prometheus also joins the network of
 # the Ansible lab servers (lb1, app1, app2, db1) to scrape their node-exporter.
-# Start those servers first: ../../ansible-lab-notes/lab-env/setup.sh
+# Start those servers first: make -C ../../ansible-lab-notes setup
 name: obs-lab
 
 include:

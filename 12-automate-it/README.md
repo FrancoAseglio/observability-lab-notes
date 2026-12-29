@@ -48,7 +48,7 @@ All match: go straight to Step 1.
 
 ### Bootstrap (if anything above is missing)
 
-    ../../ansible-lab-notes/lab-env/setup.sh
+    make -C ../../ansible-lab-notes setup
     docker compose up -d --remove-orphans
     (cd ansible && ansible-playbook site.yml)
     (cd terraform && terraform init && terraform apply -auto-approve)
@@ -63,7 +63,7 @@ Read the `networks:` part of `compose.yaml`: Prometheus joins it as an **externa
 
 **Do**
 
-    ../../ansible-lab-notes/lab-env/setup.sh
+    make -C ../../ansible-lab-notes setup
     docker compose up -d --remove-orphans
     docker network inspect ansible-lab --format '{{range .Containers}}{{.Name}} {{end}}'
     docker compose exec prometheus wget -qO- -T 2 http://app1:9100/metrics
@@ -269,7 +269,7 @@ In this order: Prometheus is attached to the Ansible lab's network, and Docker d
     (cd terraform && terraform destroy -auto-approve)
     docker compose down                        # keeps the volumes
     rm prometheus/targets/lab-servers.yml
-    ../../ansible-lab-notes/lab-env/reset.sh   # fresh servers, without node-exporter
+    make -C ../../ansible-lab-notes reset
     # or, to stop them:  (cd ../../ansible-lab-notes/lab-env && docker compose down)
 
 To remove everything this repository stored:
@@ -283,12 +283,12 @@ To remove everything this repository stored:
 
 | Symptom | Check |
 |---|---|
-| `network ansible-lab declared as external, but could not be found` | The Ansible lab servers are not running: `../../ansible-lab-notes/lab-env/setup.sh` first |
+| `network ansible-lab declared as external, but could not be found` | The Ansible lab servers are not running: `make -C ../../ansible-lab-notes setup` first |
 | `UNREACHABLE` ... `Permission denied (publickey)` | The key path in `ansible/ansible.cfg` assumes the two repos are side by side. Fix `private_key_file` |
 | `Destination ... .cache does not exist` | An old copy of the role: the cache folder is created by the task before the download |
 | `KeyError` in `Map the CPU architecture` | A server that is neither `x86_64` nor `aarch64`: add it to the map |
 | `up{job="lab-servers"}` has no data | Is `prometheus/targets/lab-servers.yml` there? Wait 30 s (`refresh_interval`). Is Prometheus on the `ansible-lab` network (Step 1)? |
-| Targets are `down` with `no such host` | The servers are stopped: `../../ansible-lab-notes/lab-env/setup.sh` |
+| Targets are `down` with `no such host` | The servers are stopped: `make -C ../../ansible-lab-notes setup` |
 | The Ansible lab's `down` says `Network ansible-lab Resource is still in use` | Prometheus still uses it. `docker compose down` here, then run the Ansible lab's `down` again |
 | `terraform plan` shows changes right after an `apply` | Someone, or something, changed Grafana in between. Read the diff before applying |
 | Terraform fails with `401 Unauthorized` | Grafana's admin password is not `admin`. Set `TF_VAR_grafana_auth=admin:<password>` |

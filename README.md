@@ -34,7 +34,7 @@ Suggested order: follow the numbers.
 Labs 1 to 10 build one stack step by step;     
 each lab's folder holds the whole stack as it is at that point, so you can also start at any lab (each README has a **Bootstrap** section).
 
-Test yourself afterwards with the [interactive quiz](quiz/): open
+Test yourself afterwards with the [interactive quiz](quiz/): run `make quiz`, or open
 `quiz/index.html` in a browser.
 
 ## The lab stack
@@ -146,6 +146,7 @@ Config formats change between major versions, and the labs show real output.
 ├── app/                        # the Node.js + MongoDB app, instrumented
 ├── lab-env/                    # shared compose file, load generator, q, webhook receiver
 ├── quiz/                       # interactive quiz on all twelve labs
+├── Makefile                    # shortcuts: `make` lists them
 ├── LICENSE
 └── README.md
 ```
